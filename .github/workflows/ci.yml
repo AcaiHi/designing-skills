@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        if: hashFiles('src/go.mod') != ''
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: src/go.mod
+
+      - name: Vet (src)
+        if: hashFiles('src/go.mod') != ''
+        working-directory: src
+        run: go vet ./...
+
+      - name: Test (src, race detector)
+        if: hashFiles('src/go.mod') != ''
+        working-directory: src
+        run: go test -race -count=1 -cover -v ./...
+
+  cross-build-and-self-scan:
+    name: Cross-Compile & Self-Hygiene Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        if: hashFiles('src/go.mod') != ''
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: src/go.mod
+
+      - name: Build skill-lint for Linux, macOS, and Windows
+        if: hashFiles('src/go.mod') != ''
+        working-directory: src
+        run: |
+          mkdir -p ../dist
+          GOOS=linux   GOARCH=amd64 go build -ldflags "-s -w -X main.version=ci" -o ../dist/skill-lint-linux-amd64 .
+          GOOS=darwin  GOARCH=arm64 go build -ldflags "-s -w -X main.version=ci" -o ../dist/skill-lint-darwin-arm64 .
+          GOOS=darwin  GOARCH=amd64 go build -ldflags "-s -w -X main.version=ci" -o ../dist/skill-lint-darwin-amd64 .
+          GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -X main.version=ci" -o ../dist/skill-lint-windows-amd64.exe .
+          ls -lh ../dist
+
+      - name: Self-scan repository hygiene
+        if: hashFiles('src/go.mod') != ''
+        run: |
+          ./dist/skill-lint-linux-amd64 --version
+          ./dist/skill-lint-linux-amd64 check . --profile basic --git-log --strict
