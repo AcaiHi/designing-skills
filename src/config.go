@@ -26,22 +26,101 @@ func defaultConfig() *Config {
 	}
 }
 
-// loadConfig loads a .skill-lint.yml file. If explicitPath is empty, it checks
-// <root>/.skill-lint.yml and returns defaultConfig() if absent.
+// loadConfig loads a .skill-lint.yml file for a directory target.
 func loadConfig(root, explicitPath string) (*Config, error) {
-	cfgPath := explicitPath
-	if cfgPath == "" {
-		candidate := filepath.Join(root, ".skill-lint.yml")
-		if _, err := os.Stat(candidate); os.IsNotExist(err) {
-			return defaultConfig(), nil
+	cfg, _, err := loadConfigForTarget(root, false, explicitPath)
+	return cfg, err
+}
+
+// loadConfigForTarget resolves configuration according to the discovery & layering contract:
+//  1. Explicit --config <path>: loads that single file exclusively (ignores auto-discovery and SKILL_LINT_CONFIG).
+//  2. Auto-discovery: directory mode checks <root>/.skill-lint.yml; file mode walks upward to git root or fs root.
+//  3. Global overlay: when --config is empty and SKILL_LINT_CONFIG is set, merges only its banned_terms.
+func loadConfigForTarget(target string, isFile bool, explicitPath string) (*Config, string, error) {
+	if explicitPath != "" {
+		data, err := os.ReadFile(explicitPath)
+		if err != nil {
+			return nil, "", fmt.Errorf("read config %s: %w", explicitPath, err)
 		}
-		cfgPath = candidate
+		cfg, err := parseConfigYAML(string(data))
+		if err != nil {
+			return nil, "", err
+		}
+		return cfg, filepath.Dir(explicitPath), nil
 	}
-	data, err := os.ReadFile(cfgPath)
-	if err != nil {
-		return nil, fmt.Errorf("read config %s: %w", cfgPath, err)
+
+	cfg := defaultConfig()
+	baseDir := ""
+
+	if !isFile {
+		candidate := filepath.Join(target, ".skill-lint.yml")
+		if _, err := os.Stat(candidate); err == nil {
+			data, err := os.ReadFile(candidate)
+			if err != nil {
+				return nil, "", fmt.Errorf("read config %s: %w", candidate, err)
+			}
+			parsed, err := parseConfigYAML(string(data))
+			if err != nil {
+				return nil, "", err
+			}
+			cfg = parsed
+			baseDir = target
+		} else if !os.IsNotExist(err) {
+			return nil, "", fmt.Errorf("stat config %s: %w", candidate, err)
+		}
+	} else {
+		absFile, err := filepath.Abs(target)
+		if err != nil {
+			absFile = target
+		}
+		dir := filepath.Dir(absFile)
+		foundCfg := false
+		for {
+			candidate := filepath.Join(dir, ".skill-lint.yml")
+			if _, err := os.Stat(candidate); err == nil {
+				data, err := os.ReadFile(candidate)
+				if err != nil {
+					return nil, "", fmt.Errorf("read config %s: %w", candidate, err)
+				}
+				parsed, err := parseConfigYAML(string(data))
+				if err != nil {
+					return nil, "", err
+				}
+				cfg = parsed
+				baseDir = dir
+				foundCfg = true
+				break
+			} else if !os.IsNotExist(err) {
+				return nil, "", fmt.Errorf("stat config %s: %w", candidate, err)
+			}
+
+			if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+				if !foundCfg {
+					baseDir = dir
+				}
+				break
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
 	}
-	return parseConfigYAML(string(data))
+
+	if envPath := strings.TrimSpace(os.Getenv("SKILL_LINT_CONFIG")); envPath != "" {
+		data, err := os.ReadFile(envPath)
+		if err != nil {
+			return nil, "", fmt.Errorf("read SKILL_LINT_CONFIG %s: %w", envPath, err)
+		}
+		overlay, err := parseConfigYAML(string(data))
+		if err != nil {
+			return nil, "", fmt.Errorf("SKILL_LINT_CONFIG (%s): %w", envPath, err)
+		}
+		cfg.BannedTerms = append(cfg.BannedTerms, overlay.BannedTerms...)
+	}
+
+	return cfg, baseDir, nil
 }
 
 // parseConfigYAML parses the minimal YAML subset supported by .skill-lint.yml

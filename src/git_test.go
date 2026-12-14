@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -131,5 +132,65 @@ func TestNonGitExplicitGitLogWarning(t *testing.T) {
 	}
 	if repStrict.Passed || repStrict.Errors != 1 {
 		t.Fatalf("expected strict mode to promote warning to error, got %+v", repStrict)
+	}
+}
+
+func TestGitWorktreeDotGitPointerFileSkipped(t *testing.T) {
+	mainRepo := initTestGitRepo(t)
+	if err := os.WriteFile(filepath.Join(mainRepo, "README.md"), []byte("# Main Repo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, mainRepo, "add", "README.md")
+	runGit(t, mainRepo, "commit", "-m", "chore: initial commit")
+
+	wtParent := t.TempDir()
+	wtDir := filepath.Join(wtParent, "wt-branch")
+	runGit(t, mainRepo, "worktree", "add", "-b", "feat/wt-test", wtDir)
+	t.Cleanup(func() {
+		_ = exec.Command("git", "-C", mainRepo, "worktree", "remove", "--force", wtDir).Run()
+	})
+
+	// Verify .git in the worktree is a regular file containing a gitdir: local path.
+	dotGitPath := filepath.Join(wtDir, ".git")
+	info, err := os.Stat(dotGitPath)
+	if err != nil {
+		t.Fatalf("stat worktree .git: %v", err)
+	}
+	if info.IsDir() {
+		t.Fatalf("expected worktree .git to be a regular pointer file, got directory")
+	}
+	rawDotGit, err := os.ReadFile(dotGitPath)
+	if err != nil {
+		t.Fatalf("read worktree .git: %v", err)
+	}
+	if !strings.HasPrefix(string(rawDotGit), "gitdir:") {
+		t.Fatalf("expected worktree .git to start with gitdir:, got %q", string(rawDotGit))
+	}
+
+	// Clean worktree must pass with zero no-local-abs-path false positives.
+	rep, err := Run(Options{Root: wtDir})
+	if err != nil {
+		t.Fatalf("Run on worktree failed: %v", err)
+	}
+	if !rep.Passed || hasRule(rep.Findings, RuleNoLocalAbsPath) {
+		t.Fatalf("expected clean worktree to pass without %s, got findings: %+v", RuleNoLocalAbsPath, rep.Findings)
+	}
+
+	// Git commit history inside worktree must still be scanned automatically.
+	if err := os.WriteFile(filepath.Join(wtDir, "notes.md"), []byte("# Worktree Note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, wtDir, "add", "notes.md")
+	runGit(t, wtDir, "commit", "-m", "feat: wt commit\n\nCo-Authored-By: Bot <bot@example.com>")
+
+	repBadLog, err := Run(Options{Root: wtDir})
+	if err != nil {
+		t.Fatalf("Run on worktree with bad commit failed: %v", err)
+	}
+	if repBadLog.Passed || !hasRule(repBadLog.Findings, RuleNoCoAuthoredBy) {
+		t.Fatalf("expected %s on worktree git log, got %+v", RuleNoCoAuthoredBy, repBadLog.Findings)
+	}
+	if hasRule(repBadLog.Findings, RuleNoLocalAbsPath) {
+		t.Fatalf("unexpected %s on worktree .git file: %+v", RuleNoLocalAbsPath, repBadLog.Findings)
 	}
 }

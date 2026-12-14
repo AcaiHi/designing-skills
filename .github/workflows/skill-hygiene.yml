@@ -24,7 +24,7 @@ on:
         type: string
         default: "1.24"
       skill_lint_ref:
-        description: "Git ref (tag, branch, or SHA) of AcaiHi/skill-ci to build"
+        description: "Git ref (tag, branch, or SHA) of AcaiHi/designing-skills to build"
         required: false
         type: string
         default: "v1"
@@ -54,10 +54,10 @@ jobs:
         with:
           go-version: ${{ inputs.go_version }}
 
-      - name: Checkout AcaiHi/skill-ci
+      - name: Checkout AcaiHi/designing-skills
         uses: actions/checkout@v4
         with:
-          repository: AcaiHi/skill-ci
+          repository: AcaiHi/designing-skills
           ref: ${{ inputs.skill_lint_ref }}
           path: .skill-ci-tool
 

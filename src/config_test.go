@@ -104,3 +104,107 @@ func TestLoadConfigDefaultAndExplicit(t *testing.T) {
 		t.Fatalf("unexpected auto-loaded config: %+v", cfg)
 	}
 }
+
+func TestConfigLayeringAndFileModeDiscovery(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.Mkdir(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	repoCfg := `
+profile: oss-skill
+ignore_paths:
+  - fixtures/
+banned_terms:
+  - repo-secret
+allow_rules:
+  - no-emoji
+allow_paths:
+  no-private-ip:
+    - docs/net.md
+`
+	if err := os.WriteFile(filepath.Join(repo, ".skill-lint.yml"), []byte(repoCfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	subDir := filepath.Join(repo, "docs", "drafts")
+	if err := os.MkdirAll(subDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	draftFile := filepath.Join(subDir, "note.md")
+	if err := os.WriteFile(draftFile, []byte("clean\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Global SKILL_LINT_CONFIG should merge ONLY banned_terms, preserving repo profile/allow_rules/ignore_paths/allow_paths.
+	globalFile := filepath.Join(t.TempDir(), "global-lint.yml")
+	globalCfg := `
+profile: basic
+ignore_paths:
+  - should-not-merge/
+banned_terms:
+  - global-secret-host
+allow_rules:
+  - no-private-ip
+allow_paths:
+  no-local-abs-path:
+    - anywhere.md
+`
+	if err := os.WriteFile(globalFile, []byte(globalCfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKILL_LINT_CONFIG", globalFile)
+
+	cfg, baseDir, err := loadConfigForTarget(draftFile, true, "")
+	if err != nil {
+		t.Fatalf("loadConfigForTarget failed: %v", err)
+	}
+	if baseDir != repo {
+		t.Errorf("baseDir = %q, want %q", baseDir, repo)
+	}
+	if cfg.Profile != "oss-skill" {
+		t.Errorf("Profile = %q, want oss-skill (must not be overwritten by SKILL_LINT_CONFIG)", cfg.Profile)
+	}
+	if len(cfg.BannedTerms) != 2 || cfg.BannedTerms[0] != "repo-secret" || cfg.BannedTerms[1] != "global-secret-host" {
+		t.Errorf("unexpected merged BannedTerms: %+v", cfg.BannedTerms)
+	}
+	if cfg.isPathIgnored("should-not-merge/x.md") {
+		t.Errorf("SKILL_LINT_CONFIG ignore_paths must not merge")
+	}
+	if cfg.isRuleAllowed(RuleNoPrivateIP, "other.md") {
+		t.Errorf("SKILL_LINT_CONFIG allow_rules must not merge")
+	}
+	if cfg.isRuleAllowed(RuleNoLocalAbsPath, "anywhere.md") {
+		t.Errorf("SKILL_LINT_CONFIG allow_paths must not merge")
+	}
+	if !cfg.isRuleAllowed(RuleNoEmoji, "anything.md") {
+		t.Errorf("repo allow_rules should be preserved")
+	}
+
+	// Explicit --config ignores SKILL_LINT_CONFIG and repo .skill-lint.yml.
+	explicitFile := filepath.Join(t.TempDir(), "explicit.yml")
+	if err := os.WriteFile(explicitFile, []byte("profile: basic\nbanned_terms: [only-explicit]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expCfg, _, err := loadConfigForTarget(draftFile, true, explicitFile)
+	if err != nil {
+		t.Fatalf("explicit config failed: %v", err)
+	}
+	if len(expCfg.BannedTerms) != 1 || expCfg.BannedTerms[0] != "only-explicit" {
+		t.Errorf("explicit --config must ignore SKILL_LINT_CONFIG, got %+v", expCfg.BannedTerms)
+	}
+
+	// Missing SKILL_LINT_CONFIG must return an error (exit 2).
+	t.Setenv("SKILL_LINT_CONFIG", filepath.Join(t.TempDir(), "missing.yml"))
+	if _, _, err := loadConfigForTarget(repo, false, ""); err == nil {
+		t.Fatalf("expected error when SKILL_LINT_CONFIG points to missing file")
+	}
+
+	// Malformed SKILL_LINT_CONFIG must return an error (exit 2).
+	badGlobal := filepath.Join(t.TempDir(), "bad.yml")
+	if err := os.WriteFile(badGlobal, []byte("unknown_field: 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKILL_LINT_CONFIG", badGlobal)
+	if _, _, err := loadConfigForTarget(repo, false, ""); err == nil {
+		t.Fatalf("expected error when SKILL_LINT_CONFIG is malformed")
+	}
+}

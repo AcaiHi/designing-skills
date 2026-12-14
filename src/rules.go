@@ -6,17 +6,21 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
-// Rule IDs organized across the three hygiene gates.
+// Rule IDs organized across the four hygiene gates.
 const (
 	// Gate 1: Local-only & Privacy Zero-Leak
 	RuleNoPersonalHub     = "no-personal-hub"
 	RuleNoLocalAbsPath    = "no-local-abs-path"
 	RuleNoPrivateIP       = "no-private-ip"
 	RuleNoPrivateSkillRef = "no-private-skill-ref"
+	RuleNoPIIEmail        = "no-pii-email"
+	RuleNoPIIPhone        = "no-pii-phone"
 
 	// Gate 2: Cross-Platform PATH Contract
 	RuleNoPathBoilerplate    = "no-path-boilerplate"
@@ -30,6 +34,10 @@ const (
 	RuleNoTrackedBinaries = "no-tracked-binaries"
 	RuleSkillFrontmatter  = "skill-frontmatter"
 	RuleOSSSkillDocs      = "oss-skill-docs"
+
+	// Gate 4: Skill Structure
+	RuleSkillStructureLimits = "skill-structure-limits"
+	RuleSkillLinks           = "skill-links"
 )
 
 var defaultBannedTerms = []string{
@@ -61,6 +69,12 @@ var (
 	rePersonalDrive   = regexp.MustCompile(`(?i)(?:^|[^a-z0-9_])(D:[\\/]+(?:Project|SELAB|work|Downloads)(?:[\\/]|$|\b))`) // skill-lint:allow:no-private-skill-ref
 	reIPv4            = regexp.MustCompile(`(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})`)
 
+	// Gate 1 PII patterns (--pii)
+	rePIIEmail        = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+	rePhoneTWMobile   = regexp.MustCompile(`(?:^|[^\dA-Za-z])(09\d{2}[-\s]?\d{3}[-\s]?\d{3})(?:$|[^\dA-Za-z])`)
+	rePhoneTWLandline = regexp.MustCompile(`(?:^|[^\dA-Za-z])(0[2-8][-\s]?\d{3,4}[-\s]?\d{4})(?:$|[^\dA-Za-z])`)
+	rePhoneIntl       = regexp.MustCompile(`(?:^|[^\dA-Za-z])(\+\d{1,3}[-\s]?\d{1,4}[-\s]?\d{3,4}[-\s]?\d{3,4})(?:$|[^\dA-Za-z])`)
+
 	// Gate 2 patterns
 	rePSVarInvoke        = regexp.MustCompile(`&\s*\$(?:[A-Z][A-Z0-9_]{1,})\b`)
 	rePSVarInvokeKnown   = regexp.MustCompile(`(?i)&\s*\$(?:EXE|WAKE|WM|CLI|BIN|TOOL|ACTFLOW|VISIO|ENDNOTE|MATHTYPE|RCCTL)\b`)
@@ -71,6 +85,10 @@ var (
 
 	// Gate 3 patterns
 	reMermaidFence = regexp.MustCompile("(?i)^\\s*(?:`{3,}|~{3,})\\s*mermaid(?:\\s|$)")
+
+	// Gate 4 patterns
+	reSkillName = regexp.MustCompile(`^[a-z0-9-]+$`)
+	reXMLTag    = regexp.MustCompile(`<[A-Za-z/][^>]*>`)
 )
 
 type termMatcher struct {
@@ -315,15 +333,24 @@ func findEmojiRune(s string) (rune, bool) {
 	return 0, false
 }
 
+type scanOptions struct {
+	pii      bool
+	fileMode bool
+}
+
 // scanTextFile runs all line-based and document-level rules for a single text file.
 func scanTextFile(relPath string, content string, cfg *Config, terms []termMatcher) []Finding {
+	return scanTextFileWithOptions(relPath, content, cfg, terms, scanOptions{})
+}
+
+func scanTextFileWithOptions(relPath string, content string, cfg *Config, terms []termMatcher, opts scanOptions) []Finding {
 	var findings []Finding
 	content = strings.TrimPrefix(content, "\uFEFF")
 	content = strings.ReplaceAll(content, "\r\n", "\n")
 
 	base := path.Base(relPath)
 	ext := strings.ToLower(path.Ext(relPath))
-	isSkillMD := strings.EqualFold(base, "SKILL.md")
+	isSkillMD := strings.EqualFold(base, "SKILL.md") && !isUnderTemplates(relPath)
 	isMarkdown := ext == ".md" || ext == ".markdown"
 	isNonTestGo := ext == ".go" && !strings.HasSuffix(strings.ToLower(base), "_test.go")
 
@@ -394,6 +421,36 @@ func scanTextFile(relPath string, content string, cfg *Config, terms []termMatch
 						Snippet:  truncateSnippet(line),
 					})
 					break
+				}
+			}
+		}
+
+		// Gate 1 (--pii): no-pii-email and no-pii-phone
+		if opts.pii {
+			if canEmit(RuleNoPIIEmail) {
+				if email, ok := detectPIIEmail(line); ok {
+					findings = append(findings, Finding{
+						Gate:     1,
+						Rule:     RuleNoPIIEmail,
+						Severity: SeverityError,
+						File:     relPath,
+						Line:     lineNum,
+						Message:  fmt.Sprintf("email address %q found; redact or replace with placeholder (@example.com)", email),
+						Snippet:  truncateSnippet(line),
+					})
+				}
+			}
+			if canEmit(RuleNoPIIPhone) {
+				if phone, ok := detectPIIPhone(line); ok {
+					findings = append(findings, Finding{
+						Gate:     1,
+						Rule:     RuleNoPIIPhone,
+						Severity: SeverityError,
+						File:     relPath,
+						Line:     lineNum,
+						Message:  fmt.Sprintf("phone number %q found; redact before publishing", phone),
+						Snippet:  truncateSnippet(line),
+					})
 				}
 			}
 		}
@@ -501,18 +558,24 @@ func scanTextFile(relPath string, content string, cfg *Config, terms []termMatch
 		}
 	}
 
-	// Gate 3: skill-frontmatter (SKILL.md only)
-	if isSkillMD && !cfg.isRuleAllowed(RuleSkillFrontmatter, relPath) {
-		findings = append(findings, checkSkillFrontmatter(relPath, lines)...)
+	// Gate 3: skill-frontmatter & Gate 4: skill-structure-limits (SKILL.md only)
+	if isSkillMD {
+		checkFM := !cfg.isRuleAllowed(RuleSkillFrontmatter, relPath)
+		checkLimits := !cfg.isRuleAllowed(RuleSkillStructureLimits, relPath)
+		if checkFM || checkLimits {
+			findings = append(findings, checkSkillFrontmatterAndLimits(relPath, lines, checkFM, checkLimits)...)
+		}
 	}
 
 	return findings
 }
 
-// checkSkillFrontmatter verifies that SKILL.md starts with a valid YAML
-// frontmatter block containing non-empty "name" and "description" fields.
-func checkSkillFrontmatter(relPath string, lines []string) []Finding {
+// checkSkillFrontmatterAndLimits verifies Gate 3 frontmatter presence and Gate 4 structural limits.
+func checkSkillFrontmatterAndLimits(relPath string, lines []string, checkFM, checkLimits bool) []Finding {
 	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+		if !checkFM {
+			return nil
+		}
 		return []Finding{{
 			Gate:     3,
 			Rule:     RuleSkillFrontmatter,
@@ -531,6 +594,9 @@ func checkSkillFrontmatter(relPath string, lines []string) []Finding {
 		}
 	}
 	if endIdx < 0 {
+		if !checkFM {
+			return nil
+		}
 		return []Finding{{
 			Gate:     3,
 			Rule:     RuleSkillFrontmatter,
@@ -543,26 +609,105 @@ func checkSkillFrontmatter(relPath string, lines []string) []Finding {
 
 	fields := parseFrontmatterFields(lines[1:endIdx])
 	var findings []Finding
-	if strings.TrimSpace(fields["name"]) == "" {
-		findings = append(findings, Finding{
-			Gate:     3,
-			Rule:     RuleSkillFrontmatter,
-			Severity: SeverityError,
-			File:     relPath,
-			Line:     1,
-			Message:  "SKILL.md YAML frontmatter must define a non-empty \"name\" field",
-		})
+	name := strings.TrimSpace(fields["name"])
+	desc := strings.TrimSpace(fields["description"])
+
+	if checkFM {
+		if name == "" {
+			findings = append(findings, Finding{
+				Gate:     3,
+				Rule:     RuleSkillFrontmatter,
+				Severity: SeverityError,
+				File:     relPath,
+				Line:     1,
+				Message:  "SKILL.md YAML frontmatter must define a non-empty \"name\" field",
+			})
+		}
+		if desc == "" {
+			findings = append(findings, Finding{
+				Gate:     3,
+				Rule:     RuleSkillFrontmatter,
+				Severity: SeverityError,
+				File:     relPath,
+				Line:     1,
+				Message:  "SKILL.md YAML frontmatter must define a non-empty \"description\" field",
+			})
+		}
 	}
-	if strings.TrimSpace(fields["description"]) == "" {
-		findings = append(findings, Finding{
-			Gate:     3,
-			Rule:     RuleSkillFrontmatter,
-			Severity: SeverityError,
-			File:     relPath,
-			Line:     1,
-			Message:  "SKILL.md YAML frontmatter must define a non-empty \"description\" field",
-		})
+
+	if checkLimits {
+		bodyEnd := len(lines)
+		if bodyEnd > endIdx+1 && lines[bodyEnd-1] == "" {
+			bodyEnd--
+		}
+		bodyCount := bodyEnd - (endIdx + 1)
+		if bodyCount >= 500 {
+			findings = append(findings, Finding{
+				Gate:     4,
+				Rule:     RuleSkillStructureLimits,
+				Severity: SeverityError,
+				File:     relPath,
+				Line:     endIdx + 1,
+				Message:  fmt.Sprintf("SKILL.md body has %d lines (must be < 500); split details into reference/ files", bodyCount),
+			})
+		}
+		if name != "" {
+			if utf8.RuneCountInString(name) > 64 {
+				findings = append(findings, Finding{
+					Gate:     4,
+					Rule:     RuleSkillStructureLimits,
+					Severity: SeverityError,
+					File:     relPath,
+					Line:     1,
+					Message:  fmt.Sprintf("SKILL.md name %q exceeds 64 characters (%d)", name, utf8.RuneCountInString(name)),
+				})
+			}
+			if !reSkillName.MatchString(name) {
+				findings = append(findings, Finding{
+					Gate:     4,
+					Rule:     RuleSkillStructureLimits,
+					Severity: SeverityError,
+					File:     relPath,
+					Line:     1,
+					Message:  fmt.Sprintf("SKILL.md name %q must match ^[a-z0-9-]+$", name),
+				})
+			}
+			lowerName := strings.ToLower(name)
+			if strings.Contains(lowerName, "anthropic") || strings.Contains(lowerName, "claude") {
+				findings = append(findings, Finding{
+					Gate:     4,
+					Rule:     RuleSkillStructureLimits,
+					Severity: SeverityError,
+					File:     relPath,
+					Line:     1,
+					Message:  fmt.Sprintf("SKILL.md name %q must not contain reserved words (anthropic, claude)", name),
+				})
+			}
+		}
+		if desc != "" {
+			if descLen := utf8.RuneCountInString(desc); descLen > 1024 {
+				findings = append(findings, Finding{
+					Gate:     4,
+					Rule:     RuleSkillStructureLimits,
+					Severity: SeverityError,
+					File:     relPath,
+					Line:     1,
+					Message:  fmt.Sprintf("SKILL.md description exceeds 1024 characters (%d)", descLen),
+				})
+			}
+			if reXMLTag.MatchString(desc) {
+				findings = append(findings, Finding{
+					Gate:     4,
+					Rule:     RuleSkillStructureLimits,
+					Severity: SeverityError,
+					File:     relPath,
+					Line:     1,
+					Message:  "SKILL.md description must not contain XML/HTML tags",
+				})
+			}
+		}
 	}
+
 	return findings
 }
 
@@ -657,4 +802,396 @@ func truncateSnippet(s string) string {
 		return string(runes[:117]) + "..."
 	}
 	return s
+}
+
+func isUnderTemplates(relPath string) bool {
+	norm := normalizeRelPath(relPath)
+	return strings.HasPrefix(norm, "templates/") || strings.Contains(norm, "/templates/")
+}
+
+func isPortfolioRootDoc(relPath string) bool {
+	switch normalizeRelPath(relPath) {
+	case "README.md", "README.en.md", "CHANGELOG.md", "SKILL.md", "AGENTS.md":
+		return true
+	default:
+		return false
+	}
+}
+
+func detectPIIEmail(line string) (string, bool) {
+	locs := rePIIEmail.FindAllStringIndex(line, -1)
+	for _, loc := range locs {
+		start, end := loc[0], loc[1]
+		addr := line[start:end]
+		lower := strings.ToLower(addr)
+
+		// Exempt SSH git remotes: git@<host>:<owner>/<repo>.git or ssh://git@...
+		if strings.HasPrefix(lower, "git@") {
+			if end < len(line) && line[end] == ':' {
+				continue
+			}
+			if strings.HasSuffix(strings.ToLower(line[:start]), "ssh://") {
+				continue
+			}
+		}
+
+		atIdx := strings.IndexByte(lower, '@')
+		if atIdx <= 0 {
+			continue
+		}
+		domain := lower[atIdx+1:]
+		if domain == "example.com" || strings.HasSuffix(domain, ".example.com") ||
+			domain == "example.org" || strings.HasSuffix(domain, ".example.org") ||
+			domain == "example.net" || strings.HasSuffix(domain, ".example.net") ||
+			domain == "localhost" || strings.HasSuffix(domain, ".localhost") ||
+			domain == "noreply.github.com" || strings.HasSuffix(domain, ".noreply.github.com") {
+			continue
+		}
+		return addr, true
+	}
+	return "", false
+}
+
+func detectPIIPhone(line string) (string, bool) {
+	if m := rePhoneTWMobile.FindStringSubmatch(line); len(m) >= 2 {
+		return m[1], true
+	}
+	if m := rePhoneTWLandline.FindStringSubmatch(line); len(m) >= 2 {
+		return m[1], true
+	}
+	if m := rePhoneIntl.FindStringSubmatch(line); len(m) >= 2 {
+		return m[1], true
+	}
+	return "", false
+}
+
+// checkSkillLinks enforces Gate 4 relative link integrity and 1-level reference structure
+// whenever SKILL.md exists at the repository/skill root.
+func checkSkillLinks(root string, cfg *Config) []Finding {
+	skillPath := filepath.Join(root, "SKILL.md")
+	info, err := os.Stat(skillPath)
+	if err != nil || info.IsDir() {
+		return nil
+	}
+	if cfg.isPathIgnored("SKILL.md") || cfg.isRuleAllowed(RuleSkillLinks, "SKILL.md") {
+		return nil
+	}
+
+	data, err := os.ReadFile(skillPath)
+	if err != nil {
+		return nil
+	}
+
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		absRoot = root
+	}
+
+	var findings []Finding
+	firstLevelDocs := make(map[string]bool)
+
+	content := strings.TrimPrefix(string(data), "\uFEFF")
+	content = strings.ReplaceAll(content, "\r\n", "\n")
+	lines := strings.Split(content, "\n")
+
+	var fenceChar byte
+	var fenceLen int
+	for idx, line := range lines {
+		lineNum := idx + 1
+		if toggled, fc, fl := updateFenceState(line, fenceChar, fenceLen); toggled {
+			fenceChar, fenceLen = fc, fl
+			continue
+		}
+		if fenceChar != 0 {
+			continue
+		}
+		allow := parseInlineAllow(line)
+		if allow.allows(RuleSkillLinks) {
+			continue
+		}
+
+		for _, target := range extractMarkdownLinkTargets(line) {
+			if strings.Contains(target, "\\") {
+				findings = append(findings, Finding{
+					Gate:     4,
+					Rule:     RuleSkillLinks,
+					Severity: SeverityError,
+					File:     "SKILL.md",
+					Line:     lineNum,
+					Message:  fmt.Sprintf("relative link %q must use forward slashes ('/') instead of backslashes", target),
+					Snippet:  truncateSnippet(line),
+				})
+				continue
+			}
+
+			resolved := filepath.Clean(filepath.Join(absRoot, filepath.FromSlash(target)))
+			relToRoot, relErr := filepath.Rel(absRoot, resolved)
+			if relErr != nil || relToRoot == ".." || strings.HasPrefix(relToRoot, ".."+string(filepath.Separator)) {
+				findings = append(findings, Finding{
+					Gate:     4,
+					Rule:     RuleSkillLinks,
+					Severity: SeverityError,
+					File:     "SKILL.md",
+					Line:     lineNum,
+					Message:  fmt.Sprintf("relative link %q escapes skill root directory", target),
+					Snippet:  truncateSnippet(line),
+				})
+				continue
+			}
+
+			st, statErr := os.Stat(resolved)
+			if statErr != nil {
+				findings = append(findings, Finding{
+					Gate:     4,
+					Rule:     RuleSkillLinks,
+					Severity: SeverityError,
+					File:     "SKILL.md",
+					Line:     lineNum,
+					Message:  fmt.Sprintf("broken relative link %q in SKILL.md: target does not exist", target),
+					Snippet:  truncateSnippet(line),
+				})
+				continue
+			}
+
+			if !st.IsDir() {
+				normTarget := normalizeRelPath(relToRoot)
+				ext := strings.ToLower(path.Ext(normTarget))
+				if ext == ".md" || ext == ".markdown" {
+					firstLevelDocs[normTarget] = true
+				}
+			}
+		}
+	}
+
+	// Check 1-level reference constraint for non-root .md files linked from SKILL.md.
+	sortedFirst := make([]string, 0, len(firstLevelDocs))
+	for doc := range firstLevelDocs {
+		sortedFirst = append(sortedFirst, doc)
+	}
+	sort.Strings(sortedFirst)
+
+	for _, docRel := range sortedFirst {
+		if isPortfolioRootDoc(docRel) || isUnderTemplates(docRel) {
+			continue
+		}
+		if cfg.isPathIgnored(docRel) || cfg.isRuleAllowed(RuleSkillLinks, docRel) {
+			continue
+		}
+
+		docFull := filepath.Join(absRoot, filepath.FromSlash(docRel))
+		docData, readErr := os.ReadFile(docFull)
+		if readErr != nil {
+			continue
+		}
+		docText := strings.TrimPrefix(string(docData), "\uFEFF")
+		docText = strings.ReplaceAll(docText, "\r\n", "\n")
+		docLines := strings.Split(docText, "\n")
+		docDir := filepath.Dir(docFull)
+
+		var dFenceChar byte
+		var dFenceLen int
+		for idx, line := range docLines {
+			lineNum := idx + 1
+			if toggled, fc, fl := updateFenceState(line, dFenceChar, dFenceLen); toggled {
+				dFenceChar, dFenceLen = fc, fl
+				continue
+			}
+			if dFenceChar != 0 {
+				continue
+			}
+			allow := parseInlineAllow(line)
+			if allow.allows(RuleSkillLinks) {
+				continue
+			}
+
+			for _, target := range extractMarkdownLinkTargets(line) {
+				if strings.Contains(target, "\\") {
+					findings = append(findings, Finding{
+						Gate:     4,
+						Rule:     RuleSkillLinks,
+						Severity: SeverityError,
+						File:     docRel,
+						Line:     lineNum,
+						Message:  fmt.Sprintf("relative link %q must use forward slashes ('/') instead of backslashes", target),
+						Snippet:  truncateSnippet(line),
+					})
+					continue
+				}
+
+				resolved := filepath.Clean(filepath.Join(docDir, filepath.FromSlash(target)))
+				relToRoot, relErr := filepath.Rel(absRoot, resolved)
+				if relErr != nil || relToRoot == ".." || strings.HasPrefix(relToRoot, ".."+string(filepath.Separator)) {
+					continue
+				}
+				normTarget := normalizeRelPath(relToRoot)
+				ext := strings.ToLower(path.Ext(normTarget))
+				if ext != ".md" && ext != ".markdown" {
+					continue
+				}
+				if isPortfolioRootDoc(normTarget) || isUnderTemplates(normTarget) || firstLevelDocs[normTarget] {
+					continue
+				}
+				findings = append(findings, Finding{
+					Gate:     4,
+					Rule:     RuleSkillLinks,
+					Severity: SeverityError,
+					File:     docRel,
+					Line:     lineNum,
+					Message:  fmt.Sprintf("nested reference %q in %s; link reference files directly from SKILL.md (1-level depth)", target, docRel),
+					Snippet:  truncateSnippet(line),
+				})
+			}
+		}
+	}
+
+	return findings
+}
+
+func updateFenceState(line string, curChar byte, curLen int) (bool, byte, int) {
+	trimmed := strings.TrimLeft(line, " \t")
+	if len(trimmed) < 3 {
+		return false, curChar, curLen
+	}
+	ch := trimmed[0]
+	if ch != '`' && ch != '~' {
+		return false, curChar, curLen
+	}
+	n := 0
+	for n < len(trimmed) && trimmed[n] == ch {
+		n++
+	}
+	if n < 3 {
+		return false, curChar, curLen
+	}
+	if curChar == 0 {
+		// Opening fence: backtick info string cannot contain backticks.
+		if ch == '`' && strings.ContainsRune(trimmed[n:], '`') {
+			return false, curChar, curLen
+		}
+		return true, ch, n
+	}
+	if ch == curChar && n >= curLen && strings.TrimSpace(trimmed[n:]) == "" {
+		return true, 0, 0
+	}
+	return false, curChar, curLen
+}
+
+func stripInlineCodeSpans(line string) string {
+	if !strings.ContainsRune(line, '`') {
+		return line
+	}
+	var b strings.Builder
+	b.Grow(len(line))
+	i := 0
+	for i < len(line) {
+		if line[i] != '`' {
+			b.WriteByte(line[i])
+			i++
+			continue
+		}
+		tickLen := 0
+		for i+tickLen < len(line) && line[i+tickLen] == '`' {
+			tickLen++
+		}
+		// Find matching closing backtick run of exact same length.
+		closePos := -1
+		j := i + tickLen
+		for j < len(line) {
+			if line[j] == '`' {
+				run := 0
+				for j+run < len(line) && line[j+run] == '`' {
+					run++
+				}
+				if run == tickLen {
+					closePos = j
+					break
+				}
+				j += run
+				continue
+			}
+			j++
+		}
+		if closePos >= 0 {
+			for k := i; k < closePos+tickLen; k++ {
+				b.WriteByte(' ')
+			}
+			i = closePos + tickLen
+		} else {
+			b.WriteString(line[i : i+tickLen])
+			i += tickLen
+		}
+	}
+	return b.String()
+}
+
+func extractMarkdownLinkTargets(line string) []string {
+	if !strings.Contains(line, "](") {
+		return nil
+	}
+	cleaned := stripInlineCodeSpans(line)
+	var targets []string
+	pos := 0
+	for pos < len(cleaned) {
+		idx := strings.Index(cleaned[pos:], "](")
+		if idx < 0 {
+			break
+		}
+		start := pos + idx + 2
+		depth := 1
+		end := -1
+		for i := start; i < len(cleaned); i++ {
+			switch cleaned[i] {
+			case '(':
+				depth++
+			case ')':
+				depth--
+				if depth == 0 {
+					end = i
+				}
+			}
+			if end >= 0 {
+				break
+			}
+		}
+		if end < 0 {
+			break
+		}
+		raw := strings.TrimSpace(cleaned[start:end])
+		pos = end + 1
+
+		if raw == "" {
+			continue
+		}
+		var target string
+		if strings.HasPrefix(raw, "<") {
+			if gt := strings.IndexByte(raw[1:], '>'); gt >= 0 {
+				target = strings.TrimSpace(raw[1 : 1+gt])
+			} else {
+				target = raw
+			}
+		} else {
+			fields := strings.Fields(raw)
+			if len(fields) > 0 {
+				target = fields[0]
+			}
+		}
+		if target == "" || strings.HasPrefix(target, "#") {
+			continue
+		}
+		lower := strings.ToLower(target)
+		if strings.HasPrefix(lower, "http://") ||
+			strings.HasPrefix(lower, "https://") ||
+			strings.HasPrefix(lower, "mailto:") ||
+			strings.HasPrefix(lower, "tel:") ||
+			strings.HasPrefix(lower, "data:") {
+			continue
+		}
+		if hashIdx := strings.IndexByte(target, '#'); hashIdx >= 0 {
+			target = target[:hashIdx]
+		}
+		if target != "" {
+			targets = append(targets, target)
+		}
+	}
+	return targets
 }

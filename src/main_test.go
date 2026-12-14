@@ -38,6 +38,11 @@ func TestCLIErrorExitCodes(t *testing.T) {
 		{"check", "--profile"},
 		{"check", "--profile", "invalid"},
 		{"check", "--config"},
+		{"check", "--file"},
+		{"check", "--pii=maybe"},
+		{"check", "--file", "a.md", "dir1"},
+		{"check", "--file", filepath.Join(t.TempDir(), "missing.md")},
+		{"check", "--file", t.TempDir()},
 		{"check", "--strict=maybe"},
 		{"check", "--json=maybe"},
 		{"check", "--git-log=maybe"},
@@ -110,5 +115,58 @@ func TestCLICheckJSONAndGitHubAnnotations(t *testing.T) {
 	code = runCLI([]string{"check", cleanDir, "--profile", "oss-skill", "--strict", "--no-git-log"}, &out, &errBuf)
 	if code != 0 {
 		t.Fatalf("expected exit 0 on clean oss-skill repo, got %d:\n%s\n%s", code, out.String(), errBuf.String())
+	}
+}
+
+func TestCLIFileAndPIIModeWithLayeredConfig(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.Mkdir(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".skill-lint.yml"), []byte("profile: oss-skill\nbanned_terms: [repo-secret]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	globalCfg := filepath.Join(t.TempDir(), "global.yml")
+	if err := os.WriteFile(globalCfg, []byte("banned_terms: [global-secret]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKILL_LINT_CONFIG", globalCfg)
+
+	draftPath := filepath.Join(repo, "draft.md")
+
+	// Clean draft referencing git SSH remote and example email passes --file --pii.
+	cleanDraft := "Origin git@github.com:AcaiHi/designing-skills.git\nAuthor: user@example.com\n"
+	if err := os.WriteFile(draftPath, []byte(cleanDraft), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errBuf bytes.Buffer
+	code := runCLI([]string{"check", "--file", draftPath, "--pii", "--json"}, &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("expected clean draft to pass --file --pii, got exit=%d out=%s err=%s", code, out.String(), errBuf.String())
+	}
+	var rep Report
+	if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
+		t.Fatalf("json unmarshal: %v", err)
+	}
+	if rep.FilesScanned != 1 || !rep.Passed {
+		t.Fatalf("unexpected clean --file report: %+v", rep)
+	}
+
+	// Dirty draft triggers email, phone, and layered banned_terms from both repo and SKILL_LINT_CONFIG.
+	dirtyDraft := "Email: real@company.com\nPhone: 02-2345-6789\nTerm1: repo-secret\nTerm2: global-secret\n"
+	if err := os.WriteFile(draftPath, []byte(dirtyDraft), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	code = runCLI([]string{"check", "--file=" + draftPath, "--pii", "--json"}, &out, &errBuf)
+	if code != 1 {
+		t.Fatalf("expected exit 1 for dirty draft, got %d (err=%s)", code, errBuf.String())
+	}
+	if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
+		t.Fatalf("json unmarshal: %v", err)
+	}
+	if rep.Errors != 4 || !hasRule(rep.Findings, RuleNoPIIEmail) || !hasRule(rep.Findings, RuleNoPIIPhone) || countRule(rep.Findings, RuleNoPrivateSkillRef) != 2 {
+		t.Fatalf("expected 4 findings (email, phone, 2 banned_terms), got %+v", rep.Findings)
 	}
 }

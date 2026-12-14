@@ -1,11 +1,11 @@
-title: skill-ci Portable Agent Skill Hygiene Architecture
+title: designing-skills Portable Agent Skill Authoring & Hygiene Architecture
 lang: en
 theme: clean
 legend: true
 phases:
   - id: phase_entry
-    title: "Phase 1: Dual Entrypoint & Configuration Loading"
-    subtitle: Local CLI and GitHub Actions Reusable Workflow share one single rule engine
+    title: "Phase 1: Dual Entrypoint & Layered Configuration"
+    subtitle: Local skill-lint CLI (with --file --pii) and GitHub Actions share one rule engine
     color: slate
     nodes:
       - type: start
@@ -15,49 +15,49 @@ phases:
         label: Select execution entrypoint?
         merge: true
         branches:
-          - guard: "[Local: CLI]"
+          - guard: "[Local / Draft: CLI]"
             nodes:
               - type: step
                 id: run_local
-                label: Invoke skill-lint check locally
-                sub: "Zero-dependency Go binary resolved via PATH"
+                label: Run skill-lint check or --file --pii
+                sub: "Via PATH; draft PII scan and worktrees"
                 color: teal
           - guard: "[CI: workflow_call]"
             nodes:
               - type: step
                 id: run_gha
-                label: Run skill-hygiene.yml reusable job
-                sub: "fetch-depth: 0 checkout and isolated Go build"
+                label: Run skill-hygiene.yml@v1 reusable job
+                sub: "fetch-depth: 0 checkout of AcaiHi/designing-skills"
                 color: blue
       - type: step
         id: load_cfg
-        label: Load .skill-lint.yml config
-        sub: "Resolve profile, ignores, banned terms, allows"
+        label: Load layered .skill-lint.yml config
+        sub: "Repo config plus SKILL_LINT_CONFIG terms"
         color: slate
 
   - id: phase_gates
-    title: "Phase 2: Three-Gate Hygiene Inspection"
-    subtitle: Privacy zero-leak, cross-platform PATH contract, and portfolio quality red lines
+    title: "Phase 2: Four-Gate Hygiene & Structure Inspection"
+    subtitle: Privacy & PII zero-leak, PATH contract, portfolio quality, and SKILL.md structure
     color: teal
     nodes:
       - type: fork
-        id: three_gates
-        label: Execute three hygiene gates in parallel
+        id: four_gates
+        label: Execute four hygiene gates in parallel
         note:
           side: right
           text: "Inline skill-lint:allow:<rule>\nenables explicit line-level review"
         branches:
-          - label: Gate 1 Privacy
+          - label: Gate 1 Privacy & PII
             nodes:
               - type: step
                 id: g1_paths
-                label: Detect personal hubs and local paths
-                sub: "Block personal hub refs and real user abs paths"
+                label: Detect hubs, abs paths, IPs, and terms
+                sub: "Block leaks while skipping .git worktree pointers"
                 color: teal
               - type: step
-                id: g1_secrets
-                label: Detect private IPs and internal terms
-                sub: "Allow localhost and RFC 5737 test ranges"
+                id: g1_pii
+                label: Scan emails and phones (--pii)
+                sub: "Exempt git@ remotes and @example.com"
                 color: slate
           - label: Gate 2 PATH Contract
             nodes:
@@ -83,6 +83,18 @@ phases:
                 label: Verify git log, binaries, and OSS docs
                 sub: "Block AI trailers, tracked binaries, missing docs"
                 color: blue
+          - label: Gate 4 Structure
+            nodes:
+              - type: step
+                id: g4_limits
+                label: Enforce SKILL.md line and field limits
+                sub: "body < 500 lines, name <= 64, desc <= 1024"
+                color: teal
+              - type: step
+                id: g4_links
+                label: Verify 1-level relative link integrity
+                sub: "Skip code fences and templates/, block A->B->C"
+                color: amber
 
   - id: phase_report
     title: "Phase 3: Reporting, Annotations & Exit Gate"

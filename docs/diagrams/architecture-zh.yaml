@@ -1,70 +1,70 @@
-title: skill-ci 跨平台技能衛生檢核架構
+title: designing-skills 跨平台技能設計與衛生檢核架構
 lang: zh
 theme: clean
 legend: true
 phases:
   - id: phase_entry
-    title: 階段一：雙入口統一呼叫與設定載入
-    subtitle: 本機 CLI 與 GitHub Actions Reusable Workflow 共用同一把尺
+    title: 階段一：雙入口統一呼叫與分層設定載入
+    subtitle: 本機 skill-lint CLI（含 --file --pii）與 GitHub Actions 共用同一引擎
     color: slate
     nodes:
       - type: start
         id: start
       - type: choice
         id: choose_entry
-        label: 選擇觸發入口？
+        label: 選擇檢核觸發入口？
         merge: true
         branches:
-          - guard: "[本機開發：CLI]"
+          - guard: "[本機開發 / 草稿：CLI]"
             nodes:
               - type: step
                 id: run_local
-                label: 執行本機 skill-lint check
-                sub: "直接從 PATH 呼叫零依賴單一 Go 執行檔"
+                label: 執行 skill-lint check 或 --file --pii
+                sub: "直接從 PATH 呼叫，支援單檔草稿去敏與工作樹"
                 color: teal
           - guard: "[遠端 CI：workflow_call]"
             nodes:
               - type: step
                 id: run_gha
-                label: 載入 skill-hygiene.yml 編譯執行
-                sub: "fetch-depth: 0 檢出並隔離建置 skill-lint"
+                label: 載入 skill-hygiene.yml@v1 建置執行
+                sub: "fetch-depth: 0 檢出 AcaiHi/designing-skills 編譯"
                 color: blue
       - type: step
         id: load_cfg
-        label: 載入 .skill-lint.yml 與檢核設定
-        sub: "解析 profile、ignore_paths、banned_terms 與白名單"
+        label: 載入分層 .skill-lint.yml 設定
+        sub: "解析 repo 設定並疊加 SKILL_LINT_CONFIG banned_terms"
         color: slate
 
   - id: phase_gates
-    title: 階段二：三大衛生閘道並行語意掃描
-    subtitle: 隱私零洩漏、跨平台 PATH 契約與作品集品質紅線
+    title: 階段二：四道衛生與結構閘道並行掃描
+    subtitle: 隱私去敏、跨平台 PATH 契約、作品集紅線與 SKILL.md 結構連結檢查
     color: teal
     nodes:
       - type: fork
-        id: three_gates
-        label: 同時套用三大衛生檢核閘道
+        id: four_gates
+        label: 同時套用四道衛生檢核閘道
         note:
           side: right
           text: "行內 skill-lint:allow:<rule>\n提供顯式逐行審查放行"
         branches:
-          - label: Gate 1 隱私防線
+          - label: Gate 1 隱私與 PII
             nodes:
               - type: step
                 id: g1_paths
-                label: 偵測個人中樞與本機絕對路徑
-                sub: "攔截私有中樞參考與真實使用者路徑"
+                label: 偵測中樞、絕對路徑、內網 IP 與詞彙
+                sub: "攔截私有路徑與內部詞彙（含工作樹 .git 排除）"
                 color: teal
               - type: step
-                id: g1_secrets
-                label: 偵測內網 IP 與私有專案詞彙
-                sub: "放行 localhost 與 RFC 5737 範例網段"
+                id: g1_pii
+                label: 掃描 Email 與電話號碼（--pii）
+                sub: "放行 git@ SSH 遠端與 @example.com 範例"
                 color: slate
           - label: Gate 2 PATH 契約
             nodes:
               - type: step
                 id: g2_skillmd
-                label: 檢核 SKILL.md 呼叫樣板
-                sub: "禁止硬寫平台變數與特定技能目錄路徑"
+                label: 檢核 SKILL.md 命令呼叫契約
+                sub: "禁止硬寫殼層變數樣板與特定技能目錄"
                 color: blue
               - type: step
                 id: g2_gosrc
@@ -80,9 +80,21 @@ phases:
                 color: amber
               - type: step
                 id: g3_git
-                label: 驗證 Git 歷史、二進位與必要文件
-                sub: "攔截 AI 署名、追蹤執行檔與缺漏雙語文件"
+                label: 驗證 Git 歷史、執行檔與 OSS 文件
+                sub: "攔截 AI 署名、追蹤二進位與缺漏雙語圖文"
                 color: blue
+          - label: Gate 4 結構連結
+            nodes:
+              - type: step
+                id: g4_limits
+                label: 檢查 SKILL.md 行數、名稱與描述上限
+                sub: "body < 500 行、name <= 64、desc <= 1024"
+                color: teal
+              - type: step
+                id: g4_links
+                label: 驗證一層相對連結與存在性
+                sub: "跳過程式碼區塊與 templates/，阻擋 A->B->C"
+                color: amber
 
   - id: phase_report
     title: 階段三：結果匯整、標註輸出與 CI 閘門判定
