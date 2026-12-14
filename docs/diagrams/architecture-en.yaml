@@ -1,0 +1,112 @@
+title: skill-ci Portable Agent Skill Hygiene Architecture
+lang: en
+theme: clean
+legend: true
+phases:
+  - id: phase_entry
+    title: "Phase 1: Dual Entrypoint & Configuration Loading"
+    subtitle: Local CLI and GitHub Actions Reusable Workflow share one single rule engine
+    color: slate
+    nodes:
+      - type: start
+        id: start
+      - type: choice
+        id: choose_entry
+        label: Select execution entrypoint?
+        merge: true
+        branches:
+          - guard: "[Local: CLI]"
+            nodes:
+              - type: step
+                id: run_local
+                label: Invoke skill-lint check locally
+                sub: "Zero-dependency Go binary resolved via PATH"
+                color: teal
+          - guard: "[CI: workflow_call]"
+            nodes:
+              - type: step
+                id: run_gha
+                label: Run skill-hygiene.yml reusable job
+                sub: "fetch-depth: 0 checkout and isolated Go build"
+                color: blue
+      - type: step
+        id: load_cfg
+        label: Load .skill-lint.yml config
+        sub: "Resolve profile, ignores, banned terms, allows"
+        color: slate
+
+  - id: phase_gates
+    title: "Phase 2: Three-Gate Hygiene Inspection"
+    subtitle: Privacy zero-leak, cross-platform PATH contract, and portfolio quality red lines
+    color: teal
+    nodes:
+      - type: fork
+        id: three_gates
+        label: Execute three hygiene gates in parallel
+        note:
+          side: right
+          text: "Inline skill-lint:allow:<rule>\nenables explicit line-level review"
+        branches:
+          - label: Gate 1 Privacy
+            nodes:
+              - type: step
+                id: g1_paths
+                label: Detect personal hubs and local paths
+                sub: "Block personal hub refs and real user abs paths"
+                color: teal
+              - type: step
+                id: g1_secrets
+                label: Detect private IPs and internal terms
+                sub: "Allow localhost and RFC 5737 test ranges"
+                color: slate
+          - label: Gate 2 PATH Contract
+            nodes:
+              - type: step
+                id: g2_skillmd
+                label: Validate SKILL.md CLI invocation
+                sub: "Block shell var boilerplate and skill dir lookups"
+                color: blue
+              - type: step
+                id: g2_gosrc
+                label: Audit Go source for hard coupling
+                sub: "Flag engine dot-dirs and cross-skill Python calls"
+                color: slate
+          - label: Gate 3 Quality
+            nodes:
+              - type: step
+                id: g3_text
+                label: Check Emoji, Mermaid, and Frontmatter
+                sub: "Precise Unicode ranges safe for CJK and math"
+                color: amber
+              - type: step
+                id: g3_git
+                label: Verify git log, binaries, and OSS docs
+                sub: "Block AI trailers, tracked binaries, missing docs"
+                color: blue
+
+  - id: phase_report
+    title: "Phase 3: Reporting, Annotations & Exit Gate"
+    subtitle: Emit human summary, structured JSON, or PR Files Changed inline annotations
+    color: charcoal
+    nodes:
+      - type: choice
+        id: choose_output
+        label: Did all active gates pass?
+        merge: true
+        branches:
+          - guard: "[Pass: 0 Errors]"
+            nodes:
+              - type: step
+                id: emit_pass
+                label: Print PASS summary and exit 0
+                sub: "Supports text summary or --json report"
+                color: teal
+          - guard: "[Fail: Errors Found]"
+            nodes:
+              - type: step
+                id: emit_fail
+                label: Emit findings and GHA annotations
+                sub: "Print ::error file,line on PR diff and exit 1"
+                color: amber
+      - type: end
+        id: end

@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1148" height="874" viewBox="0 0 1148 874">
+<rect x="0" y="0" width="1148" height="874" fill="#FFFFFF"/>
+<title>skill-ci Portable Agent Skill Hygiene Architecture</title>
+
+<!-- Phase swimband fills -->
+<rect x="4" y="4" width="1140" height="269" fill="#F8FAFC"/>
+<rect x="4" y="275" width="1140" height="308" fill="#F0FDFA"/>
+<rect x="4" y="585" width="1140" height="253" fill="#F8FAFC"/>
+<!-- Phase left accent bars -->
+<rect x="4" y="4" width="4" height="269" fill="#475569"/>
+<rect x="4" y="275" width="4" height="308" fill="#0D9488"/>
+<rect x="4" y="585" width="4" height="253" fill="#1E293B"/>
+<!-- Phase dividers -->
+<g stroke="#E2E8F0" stroke-width="1">
+<line x1="4" y1="274" x2="1144" y2="274"/>
+<line x1="4" y1="584" x2="1144" y2="584"/>
+<line x1="4" y1="839" x2="1144" y2="839"/>
+</g>
+
+<!-- Control flow edges -->
+<path d="M553 66 H427 Q419 66 419 74 V100" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M419 154 V172 Q419 180 427 180 H550" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M581 66 H707 Q715 66 715 74 V100" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M715 154 V172 Q715 180 707 180 H584" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M567 36 V48" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M567 189 V201" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M567 255 V375" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M271 472 V484" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M271 386 V418" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M271 538 V554" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M567 472 V484" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M567 386 V418" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M567 538 V554" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M863 472 V484" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M863 386 V418" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M863 538 V554" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M567 565 V643" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M553 661 H427 Q419 661 419 669 V695" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M419 749 V767 Q419 775 427 775 H550" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M581 661 H707 Q715 661 715 669 V695" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M715 749 V767 Q715 775 707 775 H584" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M567 784 V796" stroke="#334155" stroke-width="1.2" fill="none"/>
+<polygon points="419,106 415.5,99 422.5,99" fill="#334155"/>
+<polygon points="556,180 549,176.5 549,183.5" fill="#334155"/>
+<polygon points="715,106 711.5,99 718.5,99" fill="#334155"/>
+<polygon points="578,180 585,176.5 585,183.5" fill="#334155"/>
+<polygon points="567,54 563.5,47 570.5,47" fill="#334155"/>
+<polygon points="567,207 563.5,200 570.5,200" fill="#334155"/>
+<polygon points="567,381 563.5,374 570.5,374" fill="#334155"/>
+<polygon points="271,490 267.5,483 274.5,483" fill="#334155"/>
+<polygon points="271,424 267.5,417 274.5,417" fill="#334155"/>
+<polygon points="271,560 267.5,553 274.5,553" fill="#334155"/>
+<polygon points="567,490 563.5,483 570.5,483" fill="#334155"/>
+<polygon points="567,424 563.5,417 570.5,417" fill="#334155"/>
+<polygon points="567,560 563.5,553 570.5,553" fill="#334155"/>
+<polygon points="863,490 859.5,483 866.5,483" fill="#334155"/>
+<polygon points="863,424 859.5,417 866.5,417" fill="#334155"/>
+<polygon points="863,560 859.5,553 866.5,553" fill="#334155"/>
+<polygon points="567,649 563.5,642 570.5,642" fill="#334155"/>
+<polygon points="419,701 415.5,694 422.5,694" fill="#334155"/>
+<polygon points="556,775 549,771.5 549,778.5" fill="#334155"/>
+<polygon points="715,701 711.5,694 718.5,694" fill="#334155"/>
+<polygon points="578,775 585,771.5 585,778.5" fill="#334155"/>
+<polygon points="567,802 563.5,795 570.5,795" fill="#334155"/>
+
+<!-- UML nodes -->
+<circle cx="567" cy="29" r="7" fill="#0F172A"/>
+<rect x="286" y="106" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+<rect x="582" y="106" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
+<polygon points="567,54 581,66 567,78 553,66" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="434" y="207" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="138" y="424" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+<rect x="138" y="490" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="434" y="424" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
+<rect x="434" y="490" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="730" y="424" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#D97706" stroke-width="1.4"/>
+<rect x="730" y="490" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
+<rect x="243" y="381" width="648" height="5" rx="2.5" fill="#0F172A"/>
+<rect x="243" y="560" width="648" height="5" rx="2.5" fill="#0F172A"/>
+<rect x="286" y="701" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+<rect x="582" y="701" width="266" height="48" rx="7" fill="#FFFFFF" stroke="#D97706" stroke-width="1.4"/>
+<polygon points="567,649 581,661 567,673 553,661" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.4"/>
+<circle cx="567" cy="811" r="9" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.4"/>
+<circle cx="567" cy="811" r="5" fill="#0F172A"/>
+
+<!-- Merge nodes -->
+<polygon points="567,171 578,180 567,189 556,180" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<polygon points="567,766 578,775 567,784 556,775" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.4"/>
+
+<!-- Step labels -->
+<text x="419" y="126" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Invoke skill-lint check locally</text>
+<text x="419" y="142" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Zero-dependency Go binary resolved via PATH</text>
+<text x="715" y="126" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Run skill-hygiene.yml reusable job</text>
+<text x="715" y="142" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">fetch-depth: 0 checkout and isolated Go build</text>
+<text x="567" y="227" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Load .skill-lint.yml config</text>
+<text x="567" y="243" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Resolve profile, ignores, banned terms, allows</text>
+<text x="271" y="444" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Detect personal hubs and local paths</text>
+<text x="271" y="460" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Block personal hub refs and real user abs paths</text>
+<text x="271" y="510" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Detect private IPs and internal terms</text>
+<text x="271" y="526" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Allow localhost and RFC 5737 test ranges</text>
+<text x="567" y="444" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Validate SKILL.md CLI invocation</text>
+<text x="567" y="460" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Block shell var boilerplate and skill dir lookups</text>
+<text x="567" y="510" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Audit Go source for hard coupling</text>
+<text x="567" y="526" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Flag engine dot-dirs and cross-skill Python calls</text>
+<text x="863" y="444" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Check Emoji, Mermaid, and Frontmatter</text>
+<text x="863" y="460" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Precise Unicode ranges safe for CJK and math</text>
+<text x="863" y="510" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Verify git log, binaries, and OSS docs</text>
+<text x="863" y="526" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Block AI trailers, tracked binaries, missing docs</text>
+<text x="419" y="721" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Print PASS summary and exit 0</text>
+<text x="419" y="737" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Supports text summary or --json report</text>
+<text x="715" y="721" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Emit findings and GHA annotations</text>
+<text x="715" y="737" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Print ::error file,line on PR diff and exit 1</text>
+
+<!-- Guard and branch labels -->
+<text x="567" y="90" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" fill="#0F172A">Select execution entrypoint?</text>
+<text x="486" y="60" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#0F172A">[Local: CLI]</text>
+<text x="648" y="60" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#0F172A">[CI: workflow_call]</text>
+<text x="577" y="374" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="bold" fill="#0D9488">Execute three hygiene gates in parallel</text>
+<rect x="228.81" y="393" width="84.39" height="16" rx="3" fill="#F0FDFA"/>
+<text x="271" y="404.5" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Gate 1 Privacy</text>
+<rect x="506.47" y="393" width="121.06" height="16" rx="3" fill="#F0FDFA"/>
+<text x="567" y="404.5" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Gate 2 PATH Contract</text>
+<rect x="821.85" y="393" width="82.3" height="16" rx="3" fill="#F0FDFA"/>
+<text x="863" y="404.5" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Gate 3 Quality</text>
+<text x="567" y="685" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" fill="#0F172A">Did all active gates pass?</text>
+<text x="486" y="655" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#0F172A">[Pass: 0 Errors]</text>
+<text x="648" y="655" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#0F172A">[Fail: Errors Found]</text>
+
+<!-- Phase headers -->
+<text x="20" y="26" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="bold" fill="#475569">Phase 1: Dual Entrypoint &amp; Configuration Loading</text>
+<text x="20" y="41" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" fill="#64748B">Local CLI and GitHub Actions Reusable Workflow share one single rule engine</text>
+<text x="20" y="297" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D9488">Phase 2: Three-Gate Hygiene Inspection</text>
+<text x="20" y="312" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" fill="#64748B">Privacy zero-leak, cross-platform PATH contract, and portfolio quality red lines</text>
+<text x="20" y="607" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="bold" fill="#1E293B">Phase 3: Reporting, Annotations &amp; Exit Gate</text>
+<text x="20" y="622" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" fill="#64748B">Emit human summary, structured JSON, or PR Files Changed inline annotations</text>
+
+<!-- Callout notes -->
+<path d="M899 383.5 Q925 365.5 951 377.5" stroke="#0D9488" stroke-width="1" fill="none"/>
+<circle cx="899" cy="383.5" r="3.2" fill="#0D9488"/>
+<text x="957" y="380.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Inline skill-lint:allow:&lt;rule&gt;</text>
+<text x="957" y="393.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">enables explicit line-level review</text>
+
+<!-- Legend -->
+<circle cx="370.54" cy="858" r="5" fill="#0F172A"/>
+<circle cx="387.54" cy="858" r="6.5" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.2"/>
+<circle cx="387.54" cy="858" r="3.5" fill="#0F172A"/>
+<text x="401.54" y="861.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Start / End</text>
+<rect x="479.48" y="851" width="24" height="14" rx="4" fill="#FFFFFF" stroke="#334155" stroke-width="1.4"/>
+<text x="509.48" y="861.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Activity</text>
+<polygon points="579.33,851 588.33,858 579.33,865 570.33,858" fill="#FFFFFF" stroke="#334155" stroke-width="1.4"/>
+<text x="594.33" y="861.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Decision / Merge</text>
+<rect x="696.6" y="855.75" width="24" height="4.5" rx="2" fill="#0F172A"/>
+<line x1="702.6" y1="860.25" x2="702.6" y2="865" stroke="#0F172A" stroke-width="1.1"/>
+<line x1="714.6" y1="860.25" x2="714.6" y2="865" stroke="#0F172A" stroke-width="1.1"/>
+<text x="726.6" y="861.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Fork / Join</text>
+</svg>
