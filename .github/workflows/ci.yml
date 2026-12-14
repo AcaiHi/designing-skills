@@ -21,19 +21,16 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Go
-        if: hashFiles('src/go.mod') != ''
         uses: actions/setup-go@v5
         with:
           go-version: "1.24"
           cache-dependency-path: src/go.mod
 
       - name: Vet (src)
-        if: hashFiles('src/go.mod') != ''
         working-directory: src
         run: go vet ./...
 
       - name: Test (src, race detector)
-        if: hashFiles('src/go.mod') != ''
         working-directory: src
         run: go test -race -count=1 -cover -v ./...
 
@@ -47,14 +44,12 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Go
-        if: hashFiles('src/go.mod') != ''
         uses: actions/setup-go@v5
         with:
           go-version: "1.24"
           cache-dependency-path: src/go.mod
 
       - name: Build skill-lint for Linux, macOS, and Windows
-        if: hashFiles('src/go.mod') != ''
         working-directory: src
         run: |
           mkdir -p ../dist
@@ -65,7 +60,6 @@ jobs:
           ls -lh ../dist
 
       - name: Self-scan repository hygiene
-        if: hashFiles('src/go.mod') != ''
         run: |
           ./dist/skill-lint-linux-amd64 --version
           ./dist/skill-lint-linux-amd64 check . --profile basic --git-log --strict
