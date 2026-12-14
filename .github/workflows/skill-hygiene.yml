@@ -1,0 +1,94 @@
+name: Skill Hygiene Check
+
+on:
+  workflow_call:
+    inputs:
+      profile:
+        description: "Lint profile to enforce (basic or oss-skill)"
+        required: false
+        type: string
+        default: "oss-skill"
+      strict:
+        description: "Fail CI on warnings in addition to errors"
+        required: false
+        type: boolean
+        default: true
+      check_git_log:
+        description: "Inspect full git commit history for Co-Authored-By or AI attribution"
+        required: false
+        type: boolean
+        default: true
+      go_version:
+        description: "Go toolchain version used to compile skill-lint"
+        required: false
+        type: string
+        default: "1.24"
+      skill_lint_ref:
+        description: "Git ref (tag, branch, or SHA) of AcaiHi/skill-ci to build"
+        required: false
+        type: string
+        default: "v1"
+      config_path:
+        description: "Optional path to a custom .skill-lint.yml config file"
+        required: false
+        type: string
+        default: ""
+      target_dir:
+        description: "Target directory relative to repository root"
+        required: false
+        type: string
+        default: "."
+
+jobs:
+  hygiene:
+    name: Skill Hygiene (${{ inputs.profile }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go_version }}
+
+      - name: Checkout AcaiHi/skill-ci
+        uses: actions/checkout@v4
+        with:
+          repository: AcaiHi/skill-ci
+          ref: ${{ inputs.skill_lint_ref }}
+          path: .skill-ci-tool
+
+      - name: Build skill-lint binary
+        shell: bash
+        env:
+          LINT_REF: ${{ inputs.skill_lint_ref }}
+        run: |
+          (cd .skill-ci-tool/src && go build -ldflags "-s -w -X main.version=${LINT_REF}" -o "${RUNNER_TEMP}/skill-lint" .)
+          rm -rf .skill-ci-tool
+          "${RUNNER_TEMP}/skill-lint" --version
+
+      - name: Run skill-lint hygiene gates
+        shell: bash
+        env:
+          INPUT_PROFILE: ${{ inputs.profile }}
+          INPUT_STRICT: ${{ inputs.strict }}
+          INPUT_CHECK_GIT_LOG: ${{ inputs.check_git_log }}
+          INPUT_CONFIG_PATH: ${{ inputs.config_path }}
+          INPUT_TARGET_DIR: ${{ inputs.target_dir }}
+        run: |
+          args=(check "${INPUT_TARGET_DIR}" --profile "${INPUT_PROFILE}" --github-annotations)
+          if [ "${INPUT_STRICT}" = "true" ]; then
+            args+=(--strict)
+          fi
+          if [ "${INPUT_CHECK_GIT_LOG}" = "true" ]; then
+            args+=(--git-log)
+          else
+            args+=(--no-git-log)
+          fi
+          if [ -n "${INPUT_CONFIG_PATH}" ]; then
+            args+=(--config "${INPUT_CONFIG_PATH}")
+          fi
+          "${RUNNER_TEMP}/skill-lint" "${args[@]}"
