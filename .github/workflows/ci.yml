@@ -62,4 +62,4 @@ jobs:
       - name: Self-scan repository hygiene
         run: |
           ./dist/skill-lint-linux-amd64 --version
-          ./dist/skill-lint-linux-amd64 check . --profile basic --git-log --strict
+          ./dist/skill-lint-linux-amd64 check . --profile oss-skill --git-log --strict

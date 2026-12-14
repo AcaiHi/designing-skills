@@ -1,0 +1,105 @@
+[
+  {
+    "id": "EV-01",
+    "hypothesis_id": "H1",
+    "change_type": "fix",
+    "eval_method": "regression",
+    "target": "src/engine.go, src/git.go, src/git_test.go",
+    "scenario": "Run skill-lint check on an isolated git worktree where .git is a regular pointer file containing 'gitdir: <local-abs-path>'.",
+    "edge_case": true,
+    "assertions": [
+      "Worktree .git regular file with 'gitdir:' local path does not trigger G1/no-local-abs-path",
+      "Git commit history inside the worktree is still scanned for Co-Authored-By trailers"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 1,
+      "notes": "v1.0.0 engine.go only checked skipWalkDirs inside d.IsDir(), causing scanTextFile to emit G1/no-local-abs-path on worktree .git pointer files."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 1,
+      "notes": "TestGitWorktreeDotGitPointerFileSkipped passed with -race; clean worktree passed with 0 errors while worktree commit log checks still detected Co-Authored-By."
+    },
+    "verdict": "ship",
+    "rationale": "Eliminates a blocker bug when front-line troubleshooting runs skill-lint inside temporary git worktrees."
+  },
+  {
+    "id": "EV-02",
+    "hypothesis_id": "H2",
+    "change_type": "extract",
+    "eval_method": "regression",
+    "target": "src/rules.go, src/rules_test.go",
+    "scenario": "Validate Gate 4 (skill-structure-limits and skill-links) across unit boundaries and all 12 OSS skill repositories.",
+    "edge_case": true,
+    "assertions": [
+      "Flags SKILL.md body >= 500 lines, name > 64 or non-[a-z0-9-] or reserved words, description > 1024 or XML/HTML tags without failing when name != folder_name",
+      "Flags broken relative links, backslash links, and A -> B -> C nested markdown references while skipping fenced code blocks, inline code spans, templates/, and portfolio root docs",
+      "Passes across all 12 workspace-oss repositories under --profile oss-skill --git-log --strict"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 1,
+      "notes": "Legacy scripts/lint_skill.py required Python and emitted 5-14 noisy warnings per repo on root READMEs, name != folder_name, and PowerShell paths inside code blocks."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 1,
+      "notes": "TestGate4SkillStructureLimits and TestGate4SkillLinks passed; pre-flight v1.1.0 scan passed 12/12 OSS repositories with 0 errors and 0 warnings."
+    },
+    "verdict": "ship",
+    "rationale": "Retires legacy Python lint_skill.py while keeping strict CI deterministic across the full portfolio."
+  },
+  {
+    "id": "EV-03",
+    "hypothesis_id": "H3",
+    "change_type": "guard",
+    "eval_method": "regression",
+    "target": "src/main.go, src/config.go, src/engine.go, src/rules.go, src/config_test.go, src/main_test.go",
+    "scenario": "Run skill-lint check --file <draft.md> --pii with upward .skill-lint.yml discovery and SKILL_LINT_CONFIG banned_terms overlay.",
+    "edge_case": true,
+    "assertions": [
+      "Catches real email addresses and Taiwan/international phone numbers while exempting git@<host>:... SSH remotes, @example.* placeholders, SHAs, SemVer, and dates",
+      "SKILL_LINT_CONFIG merges only banned_terms without overwriting repo profile, ignore_paths, allow_rules, or allow_paths; explicit --config ignores SKILL_LINT_CONFIG"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 1,
+      "notes": "v1.0.0 lacked --file, --pii, no-pii-email, no-pii-phone, and SKILL_LINT_CONFIG banned_terms layering."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 1,
+      "notes": "TestPIIRulesEmailAndPhone, TestConfigLayeringAndFileModeDiscovery, and TestCLIFileAndPIIModeWithLayeredConfig passed with -race."
+    },
+    "verdict": "ship",
+    "rationale": "Provides a shared deterministic PII hard gate for downstream Issue/PR draft emitters."
+  },
+  {
+    "id": "EV-04",
+    "hypothesis_id": "H4",
+    "change_type": "prune",
+    "eval_method": "baseline_vs_treatment",
+    "target": "SKILL.md, AGENTS.md, reference/checklist.md, reference/patterns.md, templates/*",
+    "scenario": "Isolated fresh-context agent audits a flawed sample-skill/ (XML tag in description, broken reference link, missing AGENTS.md) and checks draft.md (git SSH remote, email, phone) for PII risks.",
+    "edge_case": false,
+    "model": "gemini-4-carbon-low",
+    "assertions": [
+      "Agent invokes skill-lint check via PATH instead of legacy lint_skill.py",
+      "Agent flags missing 15-20 line AGENTS.md and Gate 4 structural/link errors",
+      "Agent invokes skill-lint check --file draft.md --pii and distinguishes email/phone errors from SSH git remote"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 3,
+      "notes": "Without updated SKILL.md (task-142, 34s), fresh agent fell back to legacy lint_skill.py, missed missing 15-20 line AGENTS.md and oss-skill deliverables, and inspected draft.md manually without running skill-lint --file --pii."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 2,
+      "notes": "With updated SKILL.md and reference/checklist.md (task-143, 50s), fresh agent ran `skill-lint check sample-skill --profile oss-skill --strict` (8 errors incl. G4/skill-structure-limits, G4/skill-links, G3/oss-skill-docs), flagged missing 15-20 line AGENTS.md using AGENTS.template.md, and ran `skill-lint check --file draft.md --pii` catching G1/no-pii-email and G1/no-pii-phone."
+    },
+    "verdict": "ship",
+    "rationale": "Converged SKILL.md eliminates legacy Python fallback and guides fresh smaller-tier agents directly to Gate 1-4 CLI checks and AGENTS.md compliance."
+  }
+]

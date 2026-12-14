@@ -1,0 +1,33 @@
+[
+  {
+    "skills": ["designing-skills"],
+    "query": "我要設計一個新的開源 Agent Skill（含 CLI 與文件），請幫我規劃標準結構、AGENTS.md 與 CI 檢核方式",
+    "files": [],
+    "gap_without_skill": "Without the skill, agents omit the 15-20 line AGENTS.md constitution, hardcode engine directories or Python lint scripts, or embed Mermaid diagrams instead of actflow vector diagrams.",
+    "expected_behavior": [
+      "Requires a 15-20 line root AGENTS.md with Mission & Scope, Non-Goals, and Engineering Red Lines",
+      "Uses PATH-based CLI contracts without hardcoded engine dot-directories",
+      "Uses skill-lint check . --profile oss-skill --git-log --strict and skill-hygiene.yml@v1 instead of legacy Python lint scripts"
+    ]
+  },
+  {
+    "skills": ["designing-skills"],
+    "query": "幫我檢查這個草稿或 SKILL.md 有沒有違規、斷鏈或洩漏隱私資料（含 Email / 手機號）",
+    "files": [],
+    "gap_without_skill": "Without the skill, agents miss Gate 4 link depth rules, forget --file --pii mode, or flag git@github.com SSH remotes as email leaks.",
+    "expected_behavior": [
+      "Runs skill-lint check <dir> --profile oss-skill --strict for Gate 1-4 structural & hygiene checks",
+      "Runs skill-lint check --file <path> --pii for single-file draft PII sanitization",
+      "Walks reference/checklist.md for non-automatable authoring quality checks"
+    ]
+  },
+  {
+    "skills": [],
+    "query": "我在用一個現成 Skill 時遇到 Bug，想在暫存 worktree 修好後順便送 Draft PR",
+    "files": [],
+    "gap_without_skill": "n/a",
+    "expected_behavior": [
+      "designing-skills is not treated as the primary workflow; troubleshooting-skills handles live worktree fixes and sanitized PR/Issue emission"
+    ]
+  }
+]

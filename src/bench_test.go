@@ -72,3 +72,19 @@ func BenchmarkRunRepo50Files(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkScanTextFilePII(b *testing.B) {
+	cfg := defaultConfig()
+	terms := compileTermMatchers([]string{"internal-term-a", "internal-term-b"})
+	var sb strings.Builder
+	for i := 0; i < 100; i++ {
+		fmt.Fprintf(&sb, "Draft line %d: git@github.com:AcaiHi/designing-skills.git contact user@example.com on 2026-12-14 (v1.1.0).\n", i)
+	}
+	content := sb.String()
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = scanTextFileWithOptions("draft.md", content, cfg, terms, scanOptions{pii: true, fileMode: true})
+	}
+}

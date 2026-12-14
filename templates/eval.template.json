@@ -1,0 +1,27 @@
+[
+  {
+    "skills": ["doing-something"],
+    "query": "Realistic user request phrased the way the user actually talks",
+    "files": ["testdata/input.ext"],
+    "gap_without_skill": "What a fresh agent did wrong or missed when run without the skill",
+    "expected_behavior": [
+      "Observable, checkable outcome 1",
+      "Observable, checkable outcome 2",
+      "Observable, checkable outcome 3"
+    ]
+  },
+  {
+    "skills": ["doing-something"],
+    "query": "Edge case or ambiguous request",
+    "files": [],
+    "gap_without_skill": "",
+    "expected_behavior": []
+  },
+  {
+    "skills": [],
+    "query": "Near-miss request that should NOT trigger this skill",
+    "files": [],
+    "gap_without_skill": "n/a",
+    "expected_behavior": ["Skill is not loaded; a neighboring skill or no skill is used"]
+  }
+]

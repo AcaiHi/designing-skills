@@ -161,9 +161,15 @@ func checkTrackedBinaries(root string, cfg *Config) []Finding {
 			return nil
 		}
 		rel := normalizeRelPath(relFS)
+		if strings.EqualFold(d.Name(), ".git") {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 		if d.IsDir() {
 			name := strings.ToLower(d.Name())
-			if name == ".git" || name == "bin" || name == "node_modules" || name == "vendor" {
+			if name == "bin" || name == "node_modules" || name == "vendor" {
 				return filepath.SkipDir
 			}
 			if cfg.isPathIgnored(rel + "/") {

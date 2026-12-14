@@ -106,6 +106,24 @@ func runCheckCommand(args []string, stdout, stderr io.Writer) int {
 		case strings.HasPrefix(arg, "--profile="):
 			opts.Profile = strings.TrimPrefix(arg, "--profile=")
 			opts.ProfileSet = true
+		case arg == "--file":
+			if i+1 >= len(args) {
+				fmt.Fprintln(stderr, "skill-lint: --file requires a file path")
+				return 2
+			}
+			i++
+			opts.File = args[i]
+		case strings.HasPrefix(arg, "--file="):
+			opts.File = strings.TrimPrefix(arg, "--file=")
+		case arg == "--pii":
+			opts.PII = true
+		case strings.HasPrefix(arg, "--pii="):
+			b, err := parseBoolFlag(arg)
+			if err != nil {
+				fmt.Fprintf(stderr, "skill-lint: %v\n", err)
+				return 2
+			}
+			opts.PII = b
 		case arg == "--config":
 			if i+1 >= len(args) {
 				fmt.Fprintln(stderr, "skill-lint: --config requires a file path")
@@ -126,6 +144,11 @@ func runCheckCommand(args []string, stdout, stderr io.Writer) int {
 			opts.Root = arg
 			posCount++
 		}
+	}
+
+	if opts.File != "" && posCount > 0 {
+		fmt.Fprintln(stderr, "skill-lint: cannot combine --file with positional directory argument")
+		return 2
 	}
 
 	rep, err := Run(opts)
@@ -174,10 +197,13 @@ func printUsage(w io.Writer) {
 
 Usage:
   skill-lint check [dir] [flags]
+  skill-lint check --file <path> [--pii] [--config <path>] [--json] [--strict]
   skill-lint version | --version
 
 Flags:
   --profile basic|oss-skill   Rule profile (default: basic, or profile in .skill-lint.yml)
+  --file <path>               Single-file / draft check mode (validates one file without repo walk)
+  --pii                       Enable strict PII checks (emails, phones, banned_terms)
   --strict                    Promote warnings to errors (exit 1 on any warning)
   --json                      Output findings as JSON
   --git-log[=true|false]      Check git commit log for Co-Authored-By / AI attribution (auto in git repos)
